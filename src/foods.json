@@ -80,7 +80,8 @@
     "id": "banh-da-cua",
     "name": "Bánh đa cua",
     "emoji": "🦀",
-    "type": "noodle"
+    "type": "noodle",
+    "art": 14
   },
   {
     "id": "bun-ca-cay",
@@ -107,7 +108,8 @@
     "id": "ga-ran",
     "name": "Gà rán",
     "emoji": "🍗",
-    "type": "light"
+    "type": "light",
+    "art": 15
   },
   {
     "id": "banh-mi",

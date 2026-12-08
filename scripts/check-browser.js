@@ -37,8 +37,8 @@ try {
   assert.equal(centeredFood?.replace(/\s+/g,' ').trim(),await first.locator('.result h2').innerText(),'the centered reel dish matches the chosen result');
   await first.locator('.menu-section summary').click();
   assert.equal(await first.locator('.food-card').count(),16);
-  assert.equal(await first.locator('.food-card .food-art').count(),14);
-  assert.equal(await first.locator('.food-card .food-emoji').count(),2,'dishes without atlas art fall back to their emoji');
+  assert.equal(await first.locator('.food-card .food-art').count(),16);
+  assert.equal(await first.locator('.food-card .food-emoji').count(),0,'all active dishes have bundled atlas art');
   await first.locator('.menu-section summary').click();
   await first.locator('#confirm').click();
   assert.equal(await first.locator('.week-row.is-chosen').count(), 1);
