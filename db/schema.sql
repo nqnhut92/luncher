@@ -52,5 +52,7 @@ ALTER TABLE luncher_rooms ADD COLUMN IF NOT EXISTS grab_url varchar(500)
 
 -- Best-effort Open Graph details scanned from the Grab link when it is saved.
 ALTER TABLE luncher_rooms ADD COLUMN IF NOT EXISTS grab_title varchar(120);
+-- Store name taken from the Grab app's share text (user-supplied, not verified with Grab).
+ALTER TABLE luncher_rooms ADD COLUMN IF NOT EXISTS grab_store varchar(120);
 ALTER TABLE luncher_rooms ADD COLUMN IF NOT EXISTS grab_image varchar(500)
   CHECK (grab_image ~ '^https://');

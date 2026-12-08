@@ -41,3 +41,22 @@ export function extractGrabUrl(shareData) {
   }
   return null;
 }
+
+// Grab's metadata names no store; only the app's share text does, e.g.
+// "Join the Group Order from Cơm Gà Xối Mỡ 142 - Lê Văn Duyệt! Add your favourites…".
+// The text is user-supplied and unverified, so it is cleaned and bounded like other labels.
+const LABEL_CONTROLS = /[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
+export const cleanStoreName = value =>
+  typeof value === 'string' ? Array.from(value.replace(LABEL_CONTROLS, ' ').replace(/\s+/g, ' ').trim()).slice(0, 120).join('').trim() : '';
+
+// Returns the store name without its branch (after the last " - "), or null.
+export function grabStoreName(text) {
+  if (typeof text !== 'string') return null;
+  const match = text.match(/Group Order from\s+([\s\S]+?)!\s+Add your/i)
+    || text.match(/Group Order from\s+([\s\S]+)![^!]*https:\/\//i);
+  if (!match) return null;
+  let name = cleanStoreName(match[1]);
+  const branch = name.lastIndexOf(' - ');
+  if (branch > 0) name = name.slice(0, branch).trim();
+  return name || null;
+}

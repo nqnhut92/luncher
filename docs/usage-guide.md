@@ -4,7 +4,7 @@ Luncher has two main experiences: the lunch picker (`/`) with personal and share
 
 ## Spinning and food catalog
 
-- **Vertical food reel:** A slot-machine picker displays three rows with food illustrations on the left and centered horizontal names (with *Bún chả / Bún thịt nướng* formatted on two lines). Spin using the button or the side lever (both keyboard accessible). Reduced-motion mode skips the reel animation.
+- **Vertical food reel:** A slot-machine picker displays three rows with food illustrations on the left and centered horizontal names. Dishes without a bundled illustration show their emoji in the picture column instead. Spin using the button or the side lever (both keyboard accessible). Reduced-motion mode skips the reel animation.
 - **Filters:** Filter between rice and noodle dishes before spinning.
 - **No streaky spins:** Both reels share a draw-without-replacement picker (`src/spin-bag.js`). Within a single page visit, every eligible option appears once before any repeats, and a new round does not start with the previous pick. Drawn state lives in memory only and resets on page reload; it is separate from confirmed meals, weekly exclusions, and group data.
 - **Afternoon drinks (`/chieunayuonggi`):** A personal-only reel for picking a milk-tea or tea shop. It has no groups, confirmations, history, weekly rules, or persistence—reloading clears the result. The header links between the lunch and drink pages (hidden when launched as an installed standalone app).
@@ -43,8 +43,9 @@ Luncher has two main experiences: the lunch picker (`/`) with personal and share
 In a shared group, any participant can save, update, or clear a Grab group-order link. Clearing the link removes the QR code without affecting meals or the journal.
 
 - **Accepted URLs:** HTTPS links on `grab.com`, subdomains of `grab.com`, or `grab.onelink.me`, with no embedded credentials and a maximum length of 500 characters.
-- **Server-side metadata fetch:** On save, the server follows HTTPS redirects on allowed Grab hosts (4-second timeout, 256 KB limit) to read a title (up to 120 characters) and a share image hosted on `grab.com` (which contains the store name, address, and rating). If reading fails, the link is still saved.
-- **Group card & Open Graph previews:** The group page displays the share image, a QR code, and an **Open Grab order** button. `/g/<code>` serves server-rendered Open Graph metadata naming today's confirmed dish, confirmation time, and Grab title, while `/api/qr?id=<code>` serves a centered 1200×630 QR PNG. Chat apps may cache previews or choose not to show images.
+- **Server-side metadata fetch:** On save, the server follows HTTPS redirects on allowed Grab hosts (4-second timeout, 256 KB limit) to read a title (up to 120 characters) and a share image hosted on `grab.com` (which contains the store name, address, and rating). If reading fails, the link is still saved. Grab's metadata does not name the store (its title is a generic "GrabFood Group Order").
+- **Store name:** Grab's share text ("Join the Group Order from <store> - <branch>! …") names the store. Luncher takes the store name, without the branch, when you share into the installed group app or paste that whole text into the link field; the field keeps only the link. The name shows on the Grab card and in link previews. It comes from the shared text and is not verified with Grab; typing or pasting a different link drops it.
+- **Group card & Open Graph previews:** The group page displays the share image, a QR code, and an **Open Grab order** button. `/g/<code>` serves server-rendered Open Graph metadata naming today's confirmed dish, confirmation time, store name ("Quán: …") when known, and Grab title, while `/api/qr?id=<code>` serves a centered 1200×630 QR PNG. Chat apps may cache previews or choose not to show images.
 - **Limitations:** Saved Grab links do not auto-reset daily; replace or clear them when an order ends. Luncher does not create Grab orders, track expiry or order status, or collect individual orders.
 
 ## Installable group PWA and Web Share Target
@@ -53,7 +54,7 @@ In a shared group, any participant can save, update, or clear a Grab group-order
 - **Network-only service worker:** Installed apps use `/sw.js`, which does not cache HTML or group API responses so daily decisions and history stay live.
 - **Android Web Share Target:** On Android (Chrome / Chromium), an installed group app appears in Android's share sheet:
   1. Tap **Share** on an active group order in the Grab app and pick the installed Luncher group app.
-  2. Luncher extracts the first valid Grab link from `text` or `url`, strips share query parameters from the address bar, pre-fills the Grab form, and focuses **Lưu link** (alerting if a link is already saved, or showing an error if none is found).
+  2. Luncher extracts the first valid Grab link from `text` or `url`, strips share query parameters from the address bar, pre-fills the Grab form, and focuses **Lưu link**. On narrow (one-column) screens the Grab card moves above the reel so **Lưu link** is visible without scrolling; it stays there for the rest of the visit unless you cancel the edit (alerting if a link is already saved, or showing an error if none is found).
   3. Links are never auto-saved; you must click **Lưu link**.
 - **Platform limitations:** Web Share Target works only for installed PWAs on Android Chrome/Chromium (not iOS/iPadOS Safari or desktop Grab). Each group installs as a separate icon and appears separately in Android's share sheet.
 

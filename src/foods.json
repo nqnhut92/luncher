@@ -8,10 +8,16 @@
   },
   {
     "id": "bun-thit",
-    "name": "Bún chả / Bún thịt nướng",
+    "name": "Bún thịt nướng",
     "emoji": "🥢",
     "type": "noodle",
     "art": 1
+  },
+  {
+    "id": "bun-cha",
+    "name": "Bún chả",
+    "emoji": "🥢",
+    "type": "noodle"
   },
   {
     "id": "com-ga",
@@ -56,11 +62,40 @@
     "art": 7
   },
   {
+    "id": "hu-tieu-nam-vang",
+    "name": "Hủ tiếu Nam Vang",
+    "emoji": "🍜",
+    "type": "noodle"
+  },
+  {
+    "id": "com-van-phong",
+    "name": "Cơm văn phòng",
+    "emoji": "🍱",
+    "type": "rice"
+  },
+  {
+    "id": "banh-da-cua",
+    "name": "Bánh đa cua",
+    "emoji": "🦀",
+    "type": "noodle"
+  },
+  {
+    "id": "bun-ca-cay",
+    "name": "Bún cá cay",
+    "emoji": "🌶️",
+    "type": "noodle"
+  },
+  {
+    "id": "bo-kho",
+    "name": "Bò kho",
+    "emoji": "🥘",
+    "type": "noodle"
+  },
+  {
     "id": "pho",
     "name": "Phở bò",
     "emoji": "🍜",
-    "type": "noodle",
-    "active": false
+    "type": "noodle"
   },
   {
     "id": "banh-mi",

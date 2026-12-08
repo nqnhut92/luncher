@@ -53,9 +53,10 @@ export function previewText(room, today) {
   const next = room.grabUrl
     ? `${room.grabTitle || 'Đơn nhóm Grab'}: quét mã QR để thêm món.`
     : food ? 'Mở link để xem lịch ăn cả tuần.' : 'Mở link để quay món trưa cùng nhóm.';
+  const shop = room.grabUrl && room.grabStore ? ` Quán: ${room.grabStore.replace(/[.。]+$/u, '')}.` : '';
   return {
     title: food ? `Hôm nay ăn ${food.name} ${food.emoji} · ${room.name}` : `${room.name} · Luncher`,
-    description: `${meal} ${next}`,
+    description: `${meal}${shop} ${next}`,
   };
 }
 

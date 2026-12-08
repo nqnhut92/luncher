@@ -158,3 +158,39 @@ test('QR endpoint renders the room link as PNG and 404s without one', async () =
   const square = PNG.sync.read((await qr({ id, layout: 'square' })).body);
   assert.deepEqual([square.width, square.height], [480, 480]);
 });
+
+test('store name comes from Grab share text, without branch, controls or bidi marks', async () => {
+  const { grabStoreName, cleanStoreName } = await import('../src/share-target.js');
+  const share = 'Join the Group Order from Cơm Gà Xối Mỡ 142 - Lê Văn Duyệt! Add your favourites and enjoy a feast together! https://app.grab.com/s/TEST';
+  assert.equal(grabStoreName(share), 'Cơm Gà Xối Mỡ 142');
+  assert.equal(grabStoreName('Join the Group Order from Yummy! Bakery! Add your favourites! https://app.grab.com/s/x'), 'Yummy! Bakery');
+  assert.equal(grabStoreName('Join the Group Order from Phúc Long - Coffee & Tea - Lê Lợi! Add your favourites https://app.grab.com/s/x'), 'Phúc Long - Coffee & Tea');
+  assert.equal(grabStoreName('Join the Group Order from Bún Mắm 3 Miền! Order now https://app.grab.com/s/x'), 'Bún Mắm 3 Miền');
+  assert.equal(grabStoreName('https://app.grab.com/s/x'), null);
+  assert.equal(grabStoreName(null), null);
+  assert.equal(cleanStoreName('A\u202e\nB  ' + 'c'.repeat(200)).length, 120);
+  assert.equal(cleanStoreName('A\u202eB\u0007C\u200fD'), 'A B C D');
+  assert.equal(cleanStoreName('x'.repeat(119) + '🍜🍜'), 'x'.repeat(119) + '🍜', 'the cap never splits an emoji');
+});
+
+test('grab action stores exactly the store it is sent and clears it with the link', async () => {
+  const id = await store.create('Hội quán');
+  assert.equal((await request({ action: 'grab', id, revision: 0, grabUrl: 'https://r.grab.com/g/abc', grabStore: 42 })).code, 400);
+  const saved = await request({ action: 'grab', id, revision: 0, grabUrl: 'https://r.grab.com/g/abc', grabStore: '  Cơm Gà\u202e Xối Mỡ 142 ' });
+  assert.equal(saved.data.room.grabStore, 'Cơm Gà Xối Mỡ 142');
+  const legacy = await request({ action: 'grab', id, revision: 1, grabUrl: 'https://r.grab.com/g/abc' });
+  assert.equal(legacy.data.room.grabStore, null, 'older clients send no store, so none is kept');
+  await request({ action: 'grab', id, revision: 2, grabUrl: 'https://r.grab.com/g/abc', grabStore: 'Quán A' });
+  const cleared = await request({ action: 'grab', id, revision: 3, grabUrl: '', grabStore: 'Quán A' });
+  assert.equal(cleared.data.room.grabUrl, null);
+  assert.equal(cleared.data.room.grabStore, null);
+});
+
+test('preview names the store after the confirmed dish', () => {
+  const room = { name: 'Hội A', grabUrl: 'https://r.grab.com/g/abc', grabTitle: 'GrabFood Group Order', grabStore: 'Cơm Gà Xối Mỡ 142',
+    history: [{ foodId: 'com-ga', date: '2026-10-27' }],
+    events: [{ date: '2026-10-27', action: 'confirm', occurredAt: '2026-10-27T04:05:00.000Z' }] };
+  assert.equal(previewText(room, '2026-10-27').description,
+    'Hôm nay nhóm chốt 🍗 Cơm gà lúc 11:05. Quán: Cơm Gà Xối Mỡ 142. GrabFood Group Order: quét mã QR để thêm món.');
+  assert.doesNotMatch(previewText({ ...room, grabUrl: null }, '2026-10-27').description, /Quán:/);
+});

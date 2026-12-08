@@ -20,6 +20,7 @@ erDiagram
         varchar(500) grab_url "Optional Grab group-order URL"
         varchar(120) grab_title "Scanned Grab share title"
         varchar(500) grab_image "Scanned Grab share image URL"
+        varchar(120) grab_store "Store name from Grab share text"
         timestamptz created_at "Creation timestamp"
     }
     luncher_meal_events {
@@ -54,6 +55,7 @@ There are no users, owners, memberships, or roles. Possession of the group link 
 | `grab_url` | `varchar(500)` | Nullable Grab group-order URL. SQL requires an `https://` prefix; the API additionally validates allowed hosts, absence of embedded credentials, and the 500-character limit. |
 | `grab_title` | `varchar(120)` | Nullable title read from Grab's share details when the link is saved, with control characters removed and whitespace collapsed. Cleared with the link. |
 | `grab_image` | `varchar(500)` | Nullable Grab share-image URL read when the link is saved. SQL requires an `https://` prefix; the API accepts only `grab.com` or its subdomains, without credentials. Cleared with the link. |
+| `grab_store` | `varchar(120)` | Nullable store name taken from the Grab app's share text ("…Group Order from <store> - <branch>! …"), without the branch. Supplied by the client on save, not verified with Grab; the API removes control and bidirectional-override characters, collapses whitespace, and truncates to 120 characters. Cleared with the link. |
 | `created_at` | `timestamptz` | Required, defaults to `now()`. |
 
 The public URL is `/g/<code>`, such as `/g/Ab3xY9`. Uppercase and lowercase letters are distinct. Names can change; codes remain stable.
@@ -72,7 +74,7 @@ The composite primary key `(room_id, meal_date)` permits **one confirmed dish pe
 
 `food_id` is validated by the API against the JSON catalog; it has no database foreign key because there is no `foods` table. Keep existing food IDs stable when editing the catalog so saved history remains readable.
 
-Catalog entries with `active: false` remain in `src/foods.json` for historical lookup and backwards-compatible API ID validation, but are excluded from the current frontend menu and eligibility pool. The eight active choices reuse stable existing IDs where applicable; new IDs are `banh-canh-cua`, `mi-hoanh-thanh`, and `bun-moc`. Illustration indices are presentation metadata only. No stored choices, events, schema, or browser keys are rewritten.
+Catalog entries with `active: false` remain in `src/foods.json` for historical lookup and backwards-compatible API ID validation, but are excluded from the current frontend menu and eligibility pool. The fifteen active choices reuse stable existing IDs where applicable (`pho` was reactivated); IDs added after the original catalog are `banh-canh-cua`, `mi-hoanh-thanh`, `bun-moc`, `bun-cha`, `hu-tieu-nam-vang`, `com-van-phong`, `banh-da-cua`, `bun-ca-cay`, and `bo-kho`. The former combined choice `bun-thit` (*Bún chả / Bún thịt nướng*) keeps its ID and is now named *Bún thịt nướng*, so meals and journal entries saved under it display that name; *Bún chả* is the separate ID `bun-cha`. Illustration indices are presentation metadata only. No stored choices, events, schema, or browser keys are rewritten.
 
 ### `luncher_meal_events`
 
@@ -131,6 +133,7 @@ The database stores current daily choices and their confirmation/replacement jou
     "grabUrl": null,
     "grabTitle": null,
     "grabImage": null,
+    "grabStore": null,
     "history": [
       { "foodId": "mi-quang", "date": "2026-10-27" }
     ],
@@ -177,7 +180,7 @@ The client submits `action: "rename"`, public `id`, `revision`, and `name`. The 
 
 ### Save or clear a Grab group-order link
 
-`POST /api/rooms` accepts `{ "action": "grab", "id": "Ab3xY9", "revision": 3, "grabUrl": "https://r.grab.com/g/example" }`. `today` is not required. The API trims and normalizes the URL, permitting only HTTPS URLs on `grab.com`, its subdomains, or exactly `grab.onelink.me`, with no embedded username/password and at most 500 characters before and after normalization. An empty or whitespace-only string clears the field to SQL `NULL`; invalid input returns `400`.
+`POST /api/rooms` accepts `{ "action": "grab", "id": "Ab3xY9", "revision": 3, "grabUrl": "https://r.grab.com/g/example", "grabStore": "Quán Ví Dụ" }`. `grabStore` is optional (string or `null`; any other type returns `400`). The saved store is exactly what the request sends after cleaning, so a request without it, including one from an older client, clears the store. `today` is not required. The API trims and normalizes the URL, permitting only HTTPS URLs on `grab.com`, its subdomains, or exactly `grab.onelink.me`, with no embedded username/password and at most 500 characters before and after normalization. An empty or whitespace-only string clears the field to SQL `NULL`; invalid input returns `400`.
 
 The parameterized update checks the room revision and increments it on acceptance. A stale revision returns `409` with the current room. Before the write, the server reads Grab's share details with `scanGrabLink` in `server/grab.js`:
 
@@ -185,11 +188,11 @@ The parameterized update checks the room revision and increments it on acceptanc
 2. Otherwise it fetches the link with manual redirects and follows at most four hops. Each hop is re-validated against the Grab host allowlist: HTTPS, no credentials, at most 4096 characters.
 3. It stops at the first hop that carries the parameters, or reads Open Graph tags from an HTML response of at most 256 KB.
 
-The whole read has a 4-second limit. If it fails, the details are stored as `NULL` and the link is still saved. The same parameterized update writes `grab_url`, `grab_title` and `grab_image`, and clearing the link clears all three. This operation changes neither daily choices nor meal events. The link persists until explicitly changed or cleared; there is no daily reset, expiry check, or Grab order creation.
+The whole read has a 4-second limit. If it fails, the details are stored as `NULL` and the link is still saved. The same parameterized update writes `grab_url`, `grab_title`, `grab_image` and `grab_store`, and clearing the link clears all four. This operation changes neither daily choices nor meal events. The link persists until explicitly changed or cleared; there is no daily reset, expiry check, or Grab order creation.
 
 ### Group page and QR preview
 
-Vercel rewrites `/g/:id` to `/api/group-page?id=:id`. The handler reads the shared store and injects escaped group metadata into the built SPA shell. The title and description name today's confirmed dish (Asia/Ho_Chi_Minh), the time of its latest confirm or replace event, and the scanned Grab title. A saved Grab link adds an Open Graph image URL at `/api/qr?id=<code>&v=<hash>`. Missing groups or database lookup failures fall back to the unmodified app shell; the client still loads group data through `/api/rooms`. HTML responses are private and not cached. Each **Copy group link** action generates a fresh 4-character lowercase base-36 token in `?v=<token>` (for example `?v=k7q2`); the group identity and stored data stay unchanged. The page preserves a valid `v` in `og:url` and appends it to the Grab URL hash in both `og:image` and `twitter:image`. Tokens must contain 1–80 ASCII letters, digits, underscores or hyphens; invalid values (including arrays from repeated parameters) are ignored. The local server preserves query parameters for the group page. Other query parameters are not reflected in metadata.
+Vercel rewrites `/g/:id` to `/api/group-page?id=:id`. The handler reads the shared store and injects escaped group metadata into the built SPA shell. The title and description name today's confirmed dish (Asia/Ho_Chi_Minh), the time of its latest confirm or replace event, the store name when one is saved ("Quán: <store>."), and the scanned Grab title. A saved Grab link adds an Open Graph image URL at `/api/qr?id=<code>&v=<hash>`. Missing groups or database lookup failures fall back to the unmodified app shell; the client still loads group data through `/api/rooms`. HTML responses are private and not cached. Each **Copy group link** action generates a fresh 4-character lowercase base-36 token in `?v=<token>` (for example `?v=k7q2`); the group identity and stored data stay unchanged. The page preserves a valid `v` in `og:url` and appends it to the Grab URL hash in both `og:image` and `twitter:image`. Tokens must contain 1–80 ASCII letters, digits, underscores or hyphens; invalid values (including arrays from repeated parameters) are ignored. The local server preserves query parameters for the group page. Other query parameters are not reflected in metadata.
 
 The QR endpoint accepts `GET` and `HEAD`, returning a 1200×630 PNG with only a centred QR code encoding the saved Grab URL. It never fetches or draws `grab_image`: chat apps crop wide cards to a centred thumbnail, and art beside the code pushed the QR out of view. `layout=square` returns a 480×480 QR code; the in-app Grab card uses it. It returns `400` for invalid codes, `404` for absent groups/links, `405` for unsupported methods, and `503` for lookup/render failures. Successful images use `Cache-Control: public, max-age=300`; failures use `no-store`. The version is the first ten SHA-256 hex characters of the Grab URL. It changes the image URL when the link changes, but is not an immutable historical image or access token: the endpoint always renders the current saved link. For copied links, the image version also includes the validated copy token. Chat services may retain their own cached previews or omit the image; Teams desktop rendering requires a deployed-client check.
 
@@ -251,7 +254,7 @@ Vercel runs the same setup through `npm run build:vercel`. The connection comes 
 
 Setup consists of two resumable phases:
 
-1. Apply the SQL statements in [`db/schema.sql`](../db/schema.sql) in a transaction, followed by sorted, idempotent SQL files in `db/migrations/`. Create missing tables, add public-code and nullable `grab_url`, `grab_title` and `grab_image` columns if needed, and populate journal baselines for existing daily choices that have no events.
+1. Apply the SQL statements in [`db/schema.sql`](../db/schema.sql) in a transaction, followed by sorted, idempotent SQL files in `db/migrations/`. Create missing tables, add public-code and nullable `grab_url`, `grab_title`, `grab_image` and `grab_store` columns if needed, and populate journal baselines for existing daily choices that have no events.
 2. Backfill rooms without codes using [`server/room-codes.js`](../server/room-codes.js), then set `code` to `NOT NULL`.
 
 For an existing room, the first code candidate is derived from SHA-256 of its internal UUID and an attempt number, mapped to six base-62 characters. This makes the initial candidate reproducible across migration retries. If a unique constraint collision occurs, the attempt number changes. Existing non-null codes are never reassigned.

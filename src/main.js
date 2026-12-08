@@ -13,7 +13,7 @@ import {roomRequest, escapeHtml, linkVersion} from './groups.js';
 import {icon} from './icons.js';
 import {createSpinBag} from './spin-bag.js';
 import {leverSvg, reelSequence, runReel} from './slot.js';
-import {extractGrabUrl} from './share-target.js';
+import {extractGrabUrl, grabStoreName} from './share-target.js';
 import {isStandaloneApp, watchStandaloneApp} from './standalone.js';
 initializeAnalytics();
 const app = document.querySelector('#app');
@@ -33,6 +33,7 @@ if (groupId) {
         text: searchParams.get('share_text'),
         url: searchParams.get('share_url'),
       }),
+      store: grabStoreName(searchParams.get('share_text')) || grabStoreName(searchParams.get('share_title')),
       received: true,
     };
     searchParams.delete('share_title');
@@ -48,7 +49,7 @@ if (groupId) {
   }
 }
 let group = null, groupToday = null, loading = Boolean(groupId), busy = false, refreshing = false, editingName = false, nameDraft = '';
-let changingMeal = false, activityOpen = false, events = [], editingGrab = false, grabDraft = '';
+let changingMeal = false, activityOpen = false, events = [], editingGrab = false, grabDraft = '', grabPinned = false, grabStoreDraft = null, grabStoreFor = '';
 let recentGroups=[], recordedVisit=false, recentStorageFailed=false, menuOpen=false, celebrate=false;
 try{recentGroups=readRecentGroups(localStorage.getItem(RECENT_GROUPS_KEY));}catch{}
 const bag = createSpinBag();
@@ -64,7 +65,7 @@ const labels = {all:'Tất cả',rice:'Cơm',noodle:'Bún / Mì',light:'Ăn nh�
 const menuFoods = foods.filter(f=>f.active!==false);
 function foodArt(food) {
  if(!food)return '';
- return Number.isInteger(food.art) ? `<span class="food-art" style="--art-x:${food.art%4*100/3}%;--art-y:${Math.floor(food.art/4)*100}%" aria-hidden="true"></span>` : `<span aria-hidden="true">${food.emoji}</span>`;
+ return Number.isInteger(food.art) ? `<span class="food-art" style="--art-x:${food.art%4*100/3}%;--art-y:${Math.floor(food.art/4)*100}%" aria-hidden="true"></span>` : `<span class="food-emoji" aria-hidden="true">${food.emoji}</span>`;
 }
 const displayDate = value => new Date(value+'T12:00:00').toLocaleDateString('vi-VN',{weekday:'short',day:'2-digit',month:'2-digit'});
 function save() { try { localStorage.setItem('luncher-personal-v2',JSON.stringify({history,events})); } catch { showToast('Không lưu được trên trình duyệt. Lịch sử chỉ còn trong phiên này.','error'); } }
@@ -80,10 +81,10 @@ function eventTime(event) {
 }
 function grabCard(blocked) {
  const head='<div class="eyebrow">ĐƠN NHÓM GRAB</div>';
- if(editingGrab) return `<section class="side-card grab-card">${head}<form id="grab-form" class="grab-form"><label for="grab-url">Dán link chia sẻ đơn nhóm từ app Grab</label><input id="grab-url" name="grabUrl" type="url" inputmode="url" value="${escapeHtml(grabDraft)}" placeholder="https://app.grab.com/s/…" maxlength="500" ${blocked?'disabled':''}><div class="form-actions"><button class="small-primary" ${blocked?'disabled':''}>${busy?'Đang lưu…':'Lưu link'}</button>${group.grabUrl?`<button id="clear-grab" type="button" class="chip" ${blocked?'disabled':''}>Xóa link</button>`:''}<button id="cancel-grab" type="button" class="chip" ${busy?'disabled':''}>Hủy</button></div></form></section>`;
- if(!group.grabUrl) return `<section class="side-card grab-card">${head}<h2>Gom đơn trên Grab</h2><p class="muted">Dán link đơn nhóm để mọi người quét QR và thêm món. Khi chia sẻ link nhóm, ảnh xem trước cũng là mã QR này.</p><button id="edit-grab" class="button" ${blocked?'disabled':''}>${icon('plus')}Thêm link Grab</button></section>`;
+ if(editingGrab) return `<section class="side-card grab-card${grabPinned?' is-pinned':''}">${head}<form id="grab-form" class="grab-form"><label for="grab-url">Dán link chia sẻ đơn nhóm từ app Grab</label><input id="grab-url" name="grabUrl" type="url" inputmode="url" value="${escapeHtml(grabDraft)}" placeholder="https://app.grab.com/s/…" maxlength="500" ${blocked?'disabled':''}>${grabStoreDraft?`<p class="grab-store muted">Quán: ${escapeHtml(grabStoreDraft)}</p>`:''}<div class="form-actions"><button class="small-primary" ${blocked?'disabled':''}>${busy?'Đang lưu…':'Lưu link'}</button>${group.grabUrl?`<button id="clear-grab" type="button" class="chip" ${blocked?'disabled':''}>Xóa link</button>`:''}<button id="cancel-grab" type="button" class="chip" ${busy?'disabled':''}>Hủy</button></div></form></section>`;
+ if(!group.grabUrl) return `<section class="side-card grab-card${grabPinned?' is-pinned':''}">${head}<h2>Gom đơn trên Grab</h2><p class="muted">Dán link đơn nhóm để mọi người quét QR và thêm món. Khi chia sẻ link nhóm, ảnh xem trước cũng là mã QR này.</p><button id="edit-grab" class="button" ${blocked?'disabled':''}>${icon('plus')}Thêm link Grab</button></section>`;
  const art=group.grabImage?`<figure class="grab-art"><img src="${escapeHtml(group.grabImage)}" alt="${escapeHtml(group.grabTitle||'Đơn nhóm Grab')}: thông tin quán từ Grab" width="600" height="450" loading="lazy" referrerpolicy="no-referrer"></figure>`:'';
- return `<section class="side-card grab-card has-link">${head}${art}<div class="grab-body"><img class="grab-qr" src="/api/qr?id=${encodeURIComponent(group.id)}&v=${group.revision}&layout=square" alt="Mã QR đơn nhóm Grab" width="128" height="128"><div class="grab-info"><h2>Quét để thêm món</h2><p class="muted">Ảnh xem trước của link nhóm cũng hiện mã này.</p><a class="button button-primary" href="${escapeHtml(group.grabUrl)}" target="_blank" rel="noopener noreferrer">${icon('external')}Mở đơn Grab</a></div></div><div class="grab-meta"><span class="grab-url" title="${escapeHtml(group.grabUrl)}">${escapeHtml(group.grabUrl)}</span><button id="edit-grab" class="text-button" ${blocked?'disabled':''}>Sửa link</button></div></section>`;
+ return `<section class="side-card grab-card has-link${grabPinned?' is-pinned':''}">${head}${art}<div class="grab-body"><img class="grab-qr" src="/api/qr?id=${encodeURIComponent(group.id)}&v=${group.revision}&layout=square" alt="Mã QR đơn nhóm Grab" width="128" height="128"><div class="grab-info"><h2>Quét để thêm món</h2>${group.grabStore?`<p class="grab-store">Quán: ${escapeHtml(group.grabStore)}</p>`:''}<p class="muted">Ảnh xem trước của link nhóm cũng hiện mã này.</p><a class="button button-primary" href="${escapeHtml(group.grabUrl)}" target="_blank" rel="noopener noreferrer">${icon('external')}Mở đơn Grab</a></div></div><div class="grab-meta"><span class="grab-url" title="${escapeHtml(group.grabUrl)}">${escapeHtml(group.grabUrl)}</span><button id="edit-grab" class="text-button" ${blocked?'disabled':''}>Sửa link</button></div></section>`;
 }
 function render() {
  const blocked = spinning || busy || Boolean(groupId && (!group || loading));
@@ -106,7 +107,7 @@ function render() {
  <main class="${groupId?'is-group':'is-home'}">${groupId?'':`<section class="intro"><div class="eyebrow"><span></span> CỨ ĐỂ CHIẾC BỤNG DẪN LỐI</div><h1>Trưa nay <br>ăn <em>gì nhỉ?</em></h1><p>Một vòng quay nhỏ. Một quyết định ngon lành.<br>Để Luncher chọn giùm bạn hôm nay.</p></section>`}
  ${!groupId&&recentGroups.length?`<section class="recent-groups" aria-labelledby="recent-heading"><div class="recent-heading"><h2 id="recent-heading">Nhóm gần đây</h2><p>Những nhóm bạn đã mở trên trình duyệt này.</p></div><div class="recent-grid">${recentGroups.map(room=>`<article class="recent-card" id="recent-${room.id}"><a class="recent-link" href="/g/${room.id}"><span class="recent-icon" aria-hidden="true">🍱</span><span class="recent-name"><b title="${escapeHtml(room.name)}">${escapeHtml(room.name)}</b><small>Mở lại nhóm</small></span></a><button type="button" class="recent-remove" data-forget-group="${room.id}" aria-label="Bỏ ${escapeHtml(room.name)} khỏi danh sách gần đây" title="Bỏ khỏi danh sách gần đây">${icon('close',16)}</button></article>`).join('')}</div></section>`:''}
  ${groupId ? `<section class="group-bar"><div class="group-info"><div class="eyebrow">NHÓM ĂN CHUNG · GIỜ VIỆT NAM</div>${group && editingName ? `<form id="rename-group" class="rename-form"><label class="sr-only" for="rename-name">Tên nhóm mới</label><input id="rename-name" name="name" value="${escapeHtml(nameDraft)}" maxlength="60" required ${blocked?'disabled':''}><button class="small-primary" ${blocked?'disabled':''}>${busy?'Đang lưu…':'Lưu tên'}</button><button id="cancel-rename" type="button" class="chip" ${busy?'disabled':''}>Hủy</button></form>` : `<div class="group-title"><h2>${group ? escapeHtml(group.name) : loading ? 'Đang mở nhóm…' : 'Chưa mở được nhóm'}</h2>${group ? `<button id="edit-name" class="edit-name" aria-label="Sửa tên nhóm" title="Sửa tên nhóm" ${blocked?'disabled':''}>${icon('edit')}</button>` : ''}</div>`}<p>Ai có link đều xem, chốt và đổi món được. Chỉ gửi link cho những người cùng ăn nhé.</p></div><div class="group-buttons"><button id="copy-group" class="button button-primary" ${spinning || busy ? 'disabled' : ''}>${icon('share')}Copy link nhóm</button><button id="refresh-group" class="button" ${spinning || busy || loading ? 'disabled' : ''}>${icon('refresh')}Tải lại kết quả</button><a class="button button-ghost" href="/">${icon('back')}Quay cá nhân</a></div></section>` : `<section class="group-bar"><div class="group-info"><div class="eyebrow">ĂN CHUNG, CHỐT CHUNG</div><h2>Trưa nay cả nhóm ăn gì?</h2><p>Tạo một link cố định. Cùng xem món đã chốt, cùng tránh lặp trong tuần.</p></div><form id="create-group"><label class="sr-only" for="group-name">Tên nhóm ăn trưa</label><input id="group-name" name="name" placeholder="Tên nhóm, ví dụ: Hội đói tầng 3" maxlength="60" required ${busy ? 'disabled' : ''}><button class="small-primary" ${busy ? 'disabled' : ''}>${busy ? 'Đang tạo…' : 'Tạo nhóm'}</button></form></section>`}
- <section class="workspace"><div class="spin-panel ${locked?'is-locked':''} ${celebrate?'celebrate':''}"><div class="panel-top"><span class="eyebrow">VÒNG QUAY CHIẾC BỤNG</span><span class="count">${locked?'Đã chốt hôm nay':size+' món đang chờ'}</span></div><div class="machine-stage ${spinning?'is-spinning':''}"><div class="slot-machine ${spinning?'is-spinning':''}"><div class="slot-title"><span aria-hidden="true">✦</span> ĂN GÌ CŨNG ĐƯỢC <span aria-hidden="true">✦</span></div><div class="slot-count"><i aria-hidden="true"></i>${size} món đang chờ<i aria-hidden="true"></i></div><div class="slot-window" aria-hidden="true"><div class="wheel" style="transform:translateY(-${rotation*112}px)">${reelRows.map(f=>`<div class="reel-row">${foodArt(f)}<b class="reel-name">${f.id==='bun-thit'?'<span class="reel-name-line">Bún chả /</span> <span class="reel-name-line">Bún thịt nướng</span>':f.name}</b></div>`).join('')}</div><div class="slot-selection"></div>${!size?'<div class="slot-empty">Hết món phù hợp rồi!<br>Thử bộ lọc khác hoặc cho phép lặp món.</div>':''}</div><div class="machine-controls"><div class="spin-actions"><button class="primary ${locked?'is-locked':''}" id="spin" ${controlsBlocked||!size?'disabled':''}>${locked?`${icon('check')}Hôm nay đã chốt`:spinning?'Đang chọn món ngon…':`${icon('spark')}${result?'Quay món khác':'QUAY CHỌN MÓN'}`}</button><span class="hint">${repeat?'Đang cho phép lặp món trong tuần':'Không lặp món đã chốt trong tuần'}</span></div><p class="slot-caption">${spinning?'Chiếc bụng đang chọn…':'Kéo cần hoặc bấm quay'}</p></div></div><button id="slot-lever" class="slot-lever" aria-label="Kéo cần chọn món" ${controlsBlocked||!size?'disabled':''}>
+ <section class="workspace"><div class="spin-panel ${locked?'is-locked':''} ${celebrate?'celebrate':''}"><div class="panel-top"><span class="eyebrow">VÒNG QUAY CHIẾC BỤNG</span><span class="count">${locked?'Đã chốt hôm nay':size+' món đang chờ'}</span></div><div class="machine-stage ${spinning?'is-spinning':''}"><div class="slot-machine ${spinning?'is-spinning':''}"><div class="slot-title"><span aria-hidden="true">✦</span> ĂN GÌ CŨNG ĐƯỢC <span aria-hidden="true">✦</span></div><div class="slot-count"><i aria-hidden="true"></i>${size} món đang chờ<i aria-hidden="true"></i></div><div class="slot-window" aria-hidden="true"><div class="wheel" style="transform:translateY(-${rotation*112}px)">${reelRows.map(f=>`<div class="reel-row">${foodArt(f)}<b class="reel-name">${f.name}</b></div>`).join('')}</div><div class="slot-selection"></div>${!size?'<div class="slot-empty">Hết món phù hợp rồi!<br>Thử bộ lọc khác hoặc cho phép lặp món.</div>':''}</div><div class="machine-controls"><div class="spin-actions"><button class="primary ${locked?'is-locked':''}" id="spin" ${controlsBlocked||!size?'disabled':''}>${locked?`${icon('check')}Hôm nay đã chốt`:spinning?'Đang chọn món ngon…':`${icon('spark')}${result?'Quay món khác':'QUAY CHỌN MÓN'}`}</button><span class="hint">${repeat?'Đang cho phép lặp món trong tuần':'Không lặp món đã chốt trong tuần'}</span></div><p class="slot-caption">${spinning?'Chiếc bụng đang chọn…':'Kéo cần hoặc bấm quay'}</p></div></div><button id="slot-lever" class="slot-lever" aria-label="Kéo cần chọn món" ${controlsBlocked||!size?'disabled':''}>
 ${leverSvg}
 </button></div>
 
@@ -162,9 +163,11 @@ ${leverSvg}
  if(cancelRenameButton)cancelRenameButton.onclick=cancelRename;
  if(nameInput)nameInput.onkeydown=e=>{if(e.key==='Escape'&&!busy){e.preventDefault();cancelRename();}};
  const editGrabButton=document.querySelector('#edit-grab');
- if(editGrabButton)editGrabButton.onclick=()=>{editingGrab=true;grabDraft=group.grabUrl||'';render();document.querySelector('#grab-url').focus();};
+ if(editGrabButton)editGrabButton.onclick=()=>{editingGrab=true;grabDraft=group.grabUrl||'';grabStoreDraft=group.grabStore||null;grabStoreFor=grabDraft;render();document.querySelector('#grab-url').focus();};
  const grabInput=document.querySelector('#grab-url');
- if(grabInput){grabInput.oninput=e=>{grabDraft=e.target.value};grabInput.onkeydown=e=>{if(e.key==='Escape'&&!busy){e.preventDefault();cancelGrab();}};}
+ if(grabInput){grabInput.oninput=e=>{grabDraft=e.target.value;if(grabStoreDraft&&grabDraft.trim()!==grabStoreFor){grabStoreDraft=null;render();restoreGrabInput();}};
+  // Pasting Grab's whole share text keeps just the link and remembers the store it names.
+  grabInput.onpaste=e=>{const text=e.clipboardData?.getData('text')||'';const link=extractGrabUrl({text});if(!link||text.trim()===link)return;e.preventDefault();e.target.value=grabDraft=link;grabStoreDraft=grabStoreName(text);grabStoreFor=link;render();restoreGrabInput();};grabInput.onkeydown=e=>{if(e.key==='Escape'&&!busy){e.preventDefault();cancelGrab();}};}
  const grabForm=document.querySelector('#grab-form');
  if(grabForm)grabForm.onsubmit=e=>{e.preventDefault();saveGrab(grabDraft);};
  const clearGrabButton=document.querySelector('#clear-grab');
@@ -205,9 +208,13 @@ async function refreshGroup() {
    pendingShare=null;
    if(share.link){
     editingGrab=true;
+    grabPinned=true;
     grabDraft=share.link;
+    grabStoreDraft=share.store||null;
+    grabStoreFor=share.link;
     render();
     document.querySelector('#grab-form .small-primary')?.focus({preventScroll:true});
+    document.querySelector('.grab-card')?.scrollIntoView({block:'nearest'});
     if(group.grabUrl){
      showToast('Nhóm đã có link Grab. Đã dán link mới từ nội dung chia sẻ, nhấn Lưu link để thay thế.');
     } else {
@@ -270,10 +277,11 @@ function forgetGroup(id){
   showToast('Đã bỏ khỏi nhóm gần đây. Link nhóm vẫn dùng được.');
  }catch{showToast('Không cập nhật được danh sách nhóm gần đây.','error');}
 }
-function cancelGrab(){editingGrab=false;render();document.querySelector('#edit-grab')?.focus({preventScroll:true});}
+function restoreGrabInput(){const input=document.querySelector('#grab-url');if(!input)return;input.focus({preventScroll:true});input.setSelectionRange?.(input.value.length,input.value.length);}
+function cancelGrab(){editingGrab=false;grabPinned=false;render();document.querySelector('#edit-grab')?.focus({preventScroll:true});}
 async function saveGrab(value) {
   if(busy||spinning||loading||!group)return;
-  const payload={action:'grab',id:groupId,revision:group.revision,grabUrl:value.trim()};
+  const payload={action:'grab',id:groupId,revision:group.revision,grabUrl:value.trim(),grabStore:value.trim()?grabStoreDraft:null};
   busy=true;render();
   try {applyGroup(await roomRequest(payload));editingGrab=false;showToast(!group.grabUrl?'Đã xóa link Grab.':group.grabImage?'Đã lưu link Grab và lấy được thông tin quán cho ảnh xem trước.':'Đã lưu link Grab. Chưa đọc được thông tin quán, ảnh xem trước chỉ có mã QR.','success');}
   catch(error){if(error.data?.room)applyGroup(error.data);showToast(connectionError(error),'error');}

@@ -32,12 +32,13 @@ try {
   await first.locator('#slot-lever').click(); await first.locator('#confirm').waitFor();
   const centeredFood=await first.locator('.reel-row').evaluateAll(rows=>{
     const window=document.querySelector('.slot-window').getBoundingClientRect();
-    return rows.find(row=>{const rect=row.getBoundingClientRect();return Math.abs((rect.top+rect.bottom-window.top-window.bottom)/2)<1;})?.innerText;
+    return rows.find(row=>{const rect=row.getBoundingClientRect();return Math.abs((rect.top+rect.bottom-window.top-window.bottom)/2)<1;})?.querySelector('.reel-name').innerText;
   });
   assert.equal(centeredFood?.replace(/\s+/g,' ').trim(),await first.locator('.result h2').innerText(),'the centered reel dish matches the chosen result');
   await first.locator('.menu-section summary').click();
-  assert.equal(await first.locator('.food-card').count(),8);
+  assert.equal(await first.locator('.food-card').count(),15);
   assert.equal(await first.locator('.food-card .food-art').count(),8);
+  assert.equal(await first.locator('.food-card .food-emoji').count(),7,'dishes without atlas art fall back to their emoji');
   await first.locator('.menu-section summary').click();
   await first.locator('#confirm').click();
   assert.equal(await first.locator('.week-row.is-chosen').count(), 1);
@@ -150,7 +151,7 @@ try {
   // Web Share Target: opening /g/<code>?share_text=<sample> pre-fills Grab form and cleans URL
   const shareSample = 'Join the Group Order from Cơm Gà Xối Mỡ 142 - Lê Văn Duyệt! Add your favourites and enjoy a feast together! https://app.grab.com/s/qn4WHlnn';
   const shareTargetCode = await store.create('Nhóm chia sẻ');
-  const shareContext = await browser.newContext({ reducedMotion: 'reduce' });
+  const shareContext = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 390, height: 844 } });
   const sharePage = await shareContext.newPage();
   sharePage.on('pageerror', error => errors.push(error.message));
   await sharePage.goto(`${origin}/g/${shareTargetCode}?share_text=${encodeURIComponent(shareSample)}`);
@@ -158,10 +159,24 @@ try {
   assert.equal(await sharePage.locator('#grab-url').inputValue(), 'https://app.grab.com/s/qn4WHlnn');
   assert.equal(await sharePage.evaluate(() => document.activeElement === document.querySelector('#grab-form .small-primary')), true, 'Lưu link submit button is focused');
   assert.equal(sharePage.url(), `${origin}/g/${shareTargetCode}`, 'share params are stripped immediately');
+  assert.equal(await sharePage.evaluate(() => document.querySelector('.grab-card').getBoundingClientRect().top < document.querySelector('.spin-panel').getBoundingClientRect().top), true, 'shared Grab card moves above the reel on mobile');
+  assert.equal(await sharePage.evaluate(() => { const r = document.querySelector('#grab-form .small-primary').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), true, 'Lưu link is visible without scrolling');
   assert.equal((await store.get(shareTargetCode)).grabUrl, null, 'nothing saved until clicking Lưu link');
   await sharePage.locator('#grab-form .small-primary').click();
   await sharePage.locator('.grab-qr').waitFor();
   assert.equal((await store.get(shareTargetCode)).grabUrl, 'https://app.grab.com/s/qn4WHlnn');
+  assert.equal((await store.get(shareTargetCode)).grabStore, 'Cơm Gà Xối Mỡ 142', 'store name from share text is saved without branch');
+  assert.equal(await sharePage.locator('.grab-info .grab-store').innerText(), 'Quán: Cơm Gà Xối Mỡ 142');
+  // Pasting Grab's whole share text into the field keeps only the link and picks up the store.
+  await sharePage.locator('#edit-grab').click();
+  assert.equal(await sharePage.locator('#grab-form .grab-store').innerText(), 'Quán: Cơm Gà Xối Mỡ 142', 'editing keeps the saved store');
+  await sharePage.locator('#grab-url').evaluate(input => { const data = new DataTransfer(); data.setData('text/plain', 'Join the Group Order from Bún Bò <b>Huế</b> - Q1! Add your favourites and enjoy a feast together! https://app.grab.com/s/PASTE2'); input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })); });
+  assert.equal(await sharePage.locator('#grab-url').inputValue(), 'https://app.grab.com/s/PASTE2');
+  assert.equal(await sharePage.locator('#grab-form .grab-store').innerText(), 'Quán: Bún Bò <b>Huế</b>', 'store text is escaped');
+  await sharePage.locator('#grab-url').fill('https://app.grab.com/s/TYPED3');
+  assert.equal(await sharePage.locator('#grab-form .grab-store').count(), 0, 'typing a different link drops the store');
+  await sharePage.locator('#cancel-grab').click();
+  assert.equal(await sharePage.evaluate(() => document.querySelector('.grab-card').getBoundingClientRect().top > document.querySelector('.spin-panel').getBoundingClientRect().top), true, 'cancelling unpins the Grab card back below the reel');
   await shareContext.close();
   assert.equal(second.url(), roomUrl);
   assert.equal(await second.locator('.result h2').innerText(), replacement);
