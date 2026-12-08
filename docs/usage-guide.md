@@ -5,7 +5,7 @@ Luncher has two main experiences: the lunch picker (`/`) with personal and share
 ## Spinning and food catalog
 
 - **Vertical food reel:** A slot-machine picker displays three rows with food illustrations on the left and centered horizontal names. Dishes without a bundled illustration show their emoji in the picture column instead. Spin using the button or the side lever (both keyboard accessible). Reduced-motion mode skips the reel animation.
-- **Filters:** Filter between rice and noodle dishes before spinning.
+- **Filters:** Filter by dish category (rice, noodle, or light dishes) before spinning.
 - **No streaky spins:** Both reels share a draw-without-replacement picker (`src/spin-bag.js`). Within a single page visit, every eligible option appears once before any repeats, and a new round does not start with the previous pick. Drawn state lives in memory only and resets on page reload; it is separate from confirmed meals, weekly exclusions, and group data.
 - **Afternoon drinks (`/chieunayuonggi`):** A personal-only reel for picking a milk-tea or tea shop. It has no groups, confirmations, history, weekly rules, or persistence—reloading clears the result. The header links between the lunch and drink pages (hidden when launched as an installed standalone app).
 

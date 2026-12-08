@@ -65,7 +65,7 @@ const labels = {all:'Tất cả',rice:'Cơm',noodle:'Bún / Mì',light:'Ăn nh�
 const menuFoods = foods.filter(f=>f.active!==false);
 function foodArt(food) {
  if(!food)return '';
- return Number.isInteger(food.art) ? `<span class="food-art" style="--art-x:${food.art%4*100/3}%;--art-y:${Math.floor(food.art/4)*100}%" aria-hidden="true"></span>` : `<span class="food-emoji" aria-hidden="true">${food.emoji}</span>`;
+ return Number.isInteger(food.art) ? `<span class="food-art" style="--art-x:${food.art%4*100/3}%;--art-y:${Math.floor(food.art/4)*100/3}%" aria-hidden="true"></span>` : `<span class="food-emoji" aria-hidden="true">${food.emoji}</span>`;
 }
 const displayDate = value => new Date(value+'T12:00:00').toLocaleDateString('vi-VN',{weekday:'short',day:'2-digit',month:'2-digit'});
 function save() { try { localStorage.setItem('luncher-personal-v2',JSON.stringify({history,events})); } catch { showToast('Không lưu được trên trình duyệt. Lịch sử chỉ còn trong phiên này.','error'); } }

@@ -17,7 +17,8 @@
     "id": "bun-cha",
     "name": "Bún chả",
     "emoji": "🥢",
-    "type": "noodle"
+    "type": "noodle",
+    "art": 8
   },
   {
     "id": "com-ga",
@@ -65,13 +66,15 @@
     "id": "hu-tieu-nam-vang",
     "name": "Hủ tiếu Nam Vang",
     "emoji": "🍜",
-    "type": "noodle"
+    "type": "noodle",
+    "art": 9
   },
   {
     "id": "com-van-phong",
     "name": "Cơm văn phòng",
     "emoji": "🍱",
-    "type": "rice"
+    "type": "rice",
+    "art": 10
   },
   {
     "id": "banh-da-cua",
@@ -83,19 +86,28 @@
     "id": "bun-ca-cay",
     "name": "Bún cá cay",
     "emoji": "🌶️",
-    "type": "noodle"
+    "type": "noodle",
+    "art": 11
   },
   {
     "id": "bo-kho",
     "name": "Bò kho",
     "emoji": "🥘",
-    "type": "noodle"
+    "type": "noodle",
+    "art": 12
   },
   {
     "id": "pho",
     "name": "Phở bò",
     "emoji": "🍜",
-    "type": "noodle"
+    "type": "noodle",
+    "art": 13
+  },
+  {
+    "id": "ga-ran",
+    "name": "Gà rán",
+    "emoji": "🍗",
+    "type": "light"
   },
   {
     "id": "banh-mi",
